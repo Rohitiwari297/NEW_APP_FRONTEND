@@ -1,130 +1,128 @@
-import React, { useState, useEffect } from 'react';
-import { Trash2 } from 'lucide-react';
-
-const initialUsers = [
-  { id: 1, name: 'Admin User', mobile: '9876543210', email: 'admin@mirrornow.com', password: 'hashed_password_1', status: 'Active' },
-  { id: 2, name: 'Jane Doe', mobile: '8765432109', email: 'jane.doe@mirrornow.com', password: 'hashed_password_2', status: 'Active' },
-  { id: 3, name: 'Pankaj Bharti', mobile: '7654321098', email: 'pankaj@mirrornow.com', password: 'hashed_password_3', status: 'Active' },
-  { id: 4, name: 'Alex Smith', mobile: '6543210987', email: 'alex@mirrornow.com', password: 'hashed_password_4', status: 'Inactive' },
-  { id: 5, name: 'John Doe', mobile: '5432109876', email: 'john@mirrornow.com', password: 'hashed_password_5', status: 'Active' },
-  { id: 6, name: 'Emily Davis', mobile: '4321098765', email: 'emily@mirrornow.com', password: 'hashed_password_6', status: 'Active' },
-];
+import React, { useEffect } from 'react';
+import { Users as UsersIcon, Search, Filter, Shield, Mail, MapPin, UserCheck, UserX } from 'lucide-react';
+import { useDispatch, useSelector } from 'react-redux';
+import { getAllUsers, updateUserStatus } from '../features/user/userSlicer';
 
 const Users = () => {
-  const [users, setUsers] = useState([]);
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 5;
+  const dispatch = useDispatch();
+  const { users } = useSelector((state) => state.user);
 
   useEffect(() => {
-    const storedUsers = localStorage.getItem('system_users');
-    if (storedUsers) {
-      setUsers(JSON.parse(storedUsers));
-    } else {
-      setUsers(initialUsers);
-      localStorage.setItem('system_users', JSON.stringify(initialUsers));
-    }
-  }, []);
+    dispatch(getAllUsers());
+  }, [dispatch]);
 
-  const handleToggleStatus = (id) => {
-    const updatedUsers = users.map(user => 
-      user.id === id ? { ...user, status: user.status === 'Active' ? 'Inactive' : 'Active' } : user
-    );
-    setUsers(updatedUsers);
-    localStorage.setItem('system_users', JSON.stringify(updatedUsers));
+  const handleToggleStatus = async (id, currentStatus) => {
+    const newStatus = currentStatus === 'active' ? 'inactive' : 'active';
+    await dispatch(updateUserStatus({ id, status: newStatus }));
+    dispatch(getAllUsers());
   };
-
-  const handleDelete = (id) => {
-    if(window.confirm('Are you sure you want to delete this user?')) {
-      const updatedUsers = users.filter(user => user.id !== id);
-      setUsers(updatedUsers);
-      localStorage.setItem('system_users', JSON.stringify(updatedUsers));
-      // Adjust current page if necessary
-      const newTotalPages = Math.ceil(updatedUsers.length / itemsPerPage);
-      if (currentPage > newTotalPages && newTotalPages > 0) {
-        setCurrentPage(newTotalPages);
-      }
-    }
-  };
-
-  const totalPages = Math.ceil(users.length / itemsPerPage) || 1;
-  const paginatedUsers = users.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   return (
     <div>
       <div className="d-flex justify-content-between align-items-center mb-4">
         <div>
-          <h2 className="fw-bold mb-1">Users</h2>
-          <p className="text-muted mb-0">Manage system users.</p>
+          <h2 className="fw-bold mb-1">User Management</h2>
+          <p className="text-muted mb-0">View and manage all registered users, roles, and status.</p>
         </div>
       </div>
 
       <div className="premium-card p-0 overflow-hidden">
+        <div className="p-4 border-bottom border-secondary d-flex justify-content-between align-items-center bg-dark bg-opacity-50">
+          <div className="d-flex align-items-center bg-dark rounded-pill px-3 py-2" style={{ width: '300px', border: '1px solid var(--border-color)' }}>
+            <Search size={18} className="text-muted me-2" />
+            <input
+              type="text"
+              placeholder="Search users..."
+              className="bg-transparent border-0 text-white w-100"
+              style={{ outline: 'none' }}
+            />
+          </div>
+          <button className="btn btn-outline-light d-flex align-items-center gap-2 border-secondary">
+            <Filter size={18} /> Filter
+          </button>
+        </div>
+
         <div className="table-responsive">
           <table className="table table-premium mb-0 table-hover">
             <thead>
               <tr>
-                <th className="px-4 py-3">#</th>
-                <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">Mobile No.</th>
-                <th className="px-4 py-3">Email</th>
-                <th className="px-4 py-3">Password</th>
+                <th className="px-4 py-3">User</th>
+                <th className="px-4 py-3">Contact info</th>
+                <th className="px-4 py-3">Location</th>
+                <th className="px-4 py-3">Role</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-end">Action</th>
               </tr>
             </thead>
             <tbody>
-              {paginatedUsers.map((user, index) => (
-                <tr key={user.id}>
-                  <td className="px-4 py-3">{(currentPage - 1) * itemsPerPage + index + 1}</td>
-                  <td className="px-4 py-3 fw-bold">{user.name}</td>
-                  <td className="px-4 py-3 text-muted">{user.mobile}</td>
-                  <td className="px-4 py-3 text-muted">{user.email}</td>
-                  <td className="px-4 py-3 text-muted">••••••••</td>
+              {users && users.map((user) => (
+                <tr key={user._id}>
                   <td className="px-4 py-3">
-                    <div className="form-check form-switch m-0 p-0 d-flex align-items-center">
-                      <input 
-                        className="form-check-input m-0 me-2" 
-                        type="checkbox" 
-                        role="switch" 
-                        checked={user.status === 'Active'}
-                        onChange={() => handleToggleStatus(user.id)}
-                      />
-                      <span className={`badge ${user.status === 'Active' ? 'bg-success bg-opacity-25 text-success' : 'bg-warning bg-opacity-25 text-warning'} rounded-pill px-2`}>
-                        {user.status}
-                      </span>
+                    <div className="d-flex align-items-center gap-3">
+                      <div className="rounded-circle bg-danger bg-opacity-10 text-danger d-flex align-items-center justify-content-center fw-bold" style={{ width: 40, height: 40 }}>
+                        {user.fullName?.[0]?.toUpperCase() || 'U'}
+                      </div>
+                      <div>
+                        <div className="fw-bold text-white">{user.fullName}</div>
+                        <div className="text-muted small">ID: {user._id.slice(-6)}</div>
+                      </div>
                     </div>
                   </td>
+                  <td className="px-4 py-3">
+                    <div className="d-flex align-items-center gap-2 text-muted small mb-1">
+                      <Mail size={14} className="text-danger" /> {user.authId?.email || 'N/A'}
+                    </div>
+                    {user.phone && (
+                      <div className="d-flex align-items-center gap-2 text-muted small">
+                        <span style={{ fontSize: '11px' }}>{user.phone}</span>
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="d-flex align-items-center gap-2 text-muted small">
+                      <MapPin size={14} className="text-danger" /> {user.location || 'Not Set'}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className={`badge bg-opacity-10 border border-opacity-25 ${user.role === 'admin' ? 'bg-danger text-danger border-danger' :
+                        user.role === 'reporter' ? 'bg-primary text-primary border-primary' :
+                          'bg-info text-info border-info'
+                      } text-capitalize`}>
+                      {user.role}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className={`badge rounded-pill ${user.status === 'active' ? 'bg-success bg-opacity-10 text-success border border-success border-opacity-25' : 'bg-secondary bg-opacity-10 text-muted border border-secondary border-opacity-25'} text-capitalize`}>
+                      {user.status || 'active'}
+                    </span>
+                  </td>
                   <td className="px-4 py-3 text-end">
-                    <button onClick={() => handleDelete(user.id)} className="btn btn-sm btn-link text-danger p-1"><Trash2 size={16} /></button>
+                    <div className="form-check form-switch d-inline-block p-0 m-0">
+                      <input
+                        className="form-check-input"
+                        type="checkbox"
+                        role="switch"
+                        checked={user.status === 'active'}
+                        onChange={() => handleToggleStatus(user._id, user.status)}
+                        style={{ cursor: 'pointer' }}
+                      />
+                    </div>
                   </td>
                 </tr>
               ))}
+              {(!users || users.length === 0) && (
+                <tr>
+                  <td colSpan="6" className="text-center py-5 text-muted">
+                    No users found.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
-        
+
         <div className="p-3 border-top border-secondary d-flex justify-content-between align-items-center bg-dark bg-opacity-50">
-          <div className="text-muted small">
-            Showing {paginatedUsers.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(currentPage * itemsPerPage, users.length)} of {users.length} entries
-          </div>
-          <ul className="pagination pagination-sm mb-0">
-            <li className={`page-item ${currentPage === 1 ? 'disabled' : ''}`}>
-              <button className="page-link bg-dark border-secondary text-muted" onClick={() => setCurrentPage(p => Math.max(1, p - 1))}>Previous</button>
-            </li>
-            {[...Array(totalPages)].map((_, i) => (
-              <li key={i} className={`page-item ${currentPage === i + 1 ? 'active' : ''}`}>
-                <button 
-                  className={`page-link ${currentPage === i + 1 ? 'bg-danger border-danger' : 'bg-dark border-secondary text-light'}`}
-                  onClick={() => setCurrentPage(i + 1)}
-                >
-                  {i + 1}
-                </button>
-              </li>
-            ))}
-            <li className={`page-item ${currentPage === totalPages || totalPages === 0 ? 'disabled' : ''}`}>
-              <button className="page-link bg-dark border-secondary text-light" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}>Next</button>
-            </li>
-          </ul>
+          <div className="text-muted small">Showing {users?.length || 0} users</div>
         </div>
       </div>
     </div>

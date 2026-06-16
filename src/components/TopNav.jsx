@@ -1,7 +1,19 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Bell, Search, User, Menu } from 'lucide-react';
+import { useDispatch, useSelector } from 'react-redux';
+import { getProfile } from '../features/user/userSlicer';
 
 const TopNav = ({ onMenuClick }) => {
+  const dispatch = useDispatch();
+  const { userData } = useSelector((state) => state.user);
+  const user = userData || {};
+
+  useEffect(() => {
+    if (!userData || Object.keys(userData).length === 0) {
+      dispatch(getProfile());
+    }
+  }, [dispatch, userData]);
+
   return (
     <div className="top-nav">
       <div className="d-flex align-items-center gap-3">
@@ -28,12 +40,12 @@ const TopNav = ({ onMenuClick }) => {
         </div>
 
         <div className="d-flex align-items-center gap-2 cursor-pointer dropdown">
-          <div className="bg-secondary rounded-circle d-flex align-items-center justify-content-center" style={{ width: 36, height: 36 }} data-bs-toggle="dropdown">
-            <User size={18} className="text-white" />
+          <div className="bg-secondary rounded-circle d-flex align-items-center justify-content-center overflow-hidden" style={{ width: 36, height: 36 }} data-bs-toggle="dropdown">
+            {user.avitar ? <img src={`https://app.mirrornow.cloud/${user.avitar}`} alt="Profile" className="w-100 h-100 object-fit-cover" /> : <User size={18} className="text-white" />}
           </div>
           <div className="d-none d-md-block text-start">
-            <div className="fw-bold" style={{ fontSize: '14px' }}>Admin User</div>
-            <div className="text-muted" style={{ fontSize: '12px' }}>Superadmin</div>
+            <div className="fw-bold" style={{ fontSize: '14px' }}>{user.fullName || 'Admin'}</div>
+            <div className="text-muted text-capitalize" style={{ fontSize: '12px' }}>{user.role || 'Superadmin'}</div>
           </div>
         </div>
       </div>

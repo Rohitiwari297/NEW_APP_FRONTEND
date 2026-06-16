@@ -1,18 +1,33 @@
 import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Mail, Lock, ArrowRight } from 'lucide-react';
+import { useDispatch, useSelector } from 'react-redux';
+import { login } from '../features/auth/authSlicer';
 
 const Login = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const { isLoggedIn } = useSelector((state) => state.auth);
+
+  useEffect(() => {
+    if (isLoggedIn) {
+      navigate('/');
+    }
+  }, [isLoggedIn, navigate]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-bs-theme', 'dark');
   }, []);
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    localStorage.setItem('isAuthenticated', 'true');
-    navigate('/');
+    const formData = new FormData(e.target);
+    const data = Object.fromEntries(formData.entries());
+
+    const response = await dispatch(login(data));
+    if (response?.payload?.success) {
+      navigate('/');
+    }
   };
 
   return (
@@ -34,12 +49,13 @@ const Login = () => {
                   <label className="form-label text-muted small fw-bold text-uppercase">Email Address</label>
                   <div className="position-relative">
                     <Mail size={18} className="position-absolute text-muted" style={{ top: '12px', left: '12px' }} />
-                    <input 
-                      type="email" 
-                      className="form-control form-control-premium ps-5 py-2" 
-                      placeholder="admin@mirrornow.com" 
+                    <input
+                      type="email"
+                      name="email"
+                      className="form-control form-control-premium ps-5 py-2"
+                      placeholder="admin@mirrornow.com"
                       defaultValue="admin@mirrornow.com"
-                      required 
+                      required
                     />
                   </div>
                 </div>
@@ -51,12 +67,13 @@ const Login = () => {
                   </div>
                   <div className="position-relative">
                     <Lock size={18} className="position-absolute text-muted" style={{ top: '12px', left: '12px' }} />
-                    <input 
-                      type="password" 
-                      className="form-control form-control-premium ps-5 py-2" 
-                      placeholder="••••••••" 
+                    <input
+                      type="password"
+                      name="password"
+                      className="form-control form-control-premium ps-5 py-2"
+                      placeholder="••••••••"
                       defaultValue="password123"
-                      required 
+                      required
                     />
                   </div>
                 </div>
@@ -73,7 +90,7 @@ const Login = () => {
                 </button>
               </form>
             </div>
-            
+
             <div className="text-center mt-4">
               <p className="text-muted small">&copy; 2026 Mirror Now Admin Portal.</p>
             </div>

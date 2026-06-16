@@ -1,46 +1,50 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Save, X, Image as ImageIcon, Video as VideoIcon } from 'lucide-react';
+import { useDispatch, useSelector } from 'react-redux';
+import { getCategories } from '../features/category/categorySlicer';
+import { createArticle, updateArticle, getArticles } from '../features/article/articleSlicer';
 
 const AddEditArticle = () => {
   const { id } = useParams();
   const isEditMode = Boolean(id);
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const fileInputRef = useRef(null);
+  const videoInputRef = useRef(null);
+
+  const { categories } = useSelector((state) => state.category);
+  const { articles } = useSelector((state) => state.article);
 
   const [formData, setFormData] = useState({
-    title: '',
+    newsName: '',
     content: '',
-    category: '',
-    author: 'Admin User',
-    isTrending: false,
-    isTopStory: false,
+    catId: '',
+    language: 'ENGLISH',
+    tags: '',
     image: null,
+    images: null,
     video: null,
-    selectFor: 'Mobile',
-    isActive: true,
+    videos: null,
   });
 
   useEffect(() => {
+    dispatch(getCategories());
     if (isEditMode) {
-      const existingArticles = JSON.parse(localStorage.getItem('news_articles')) || [];
-      const articleToEdit = existingArticles.find(a => a.id === Number(id) || a.id === String(id));
+      const articleToEdit = articles.find(a => a._id === id);
       if (articleToEdit) {
         setFormData({
-          title: articleToEdit.title || '',
+          newsName: articleToEdit.newsName || '',
           content: articleToEdit.content || '',
-          category: articleToEdit.category || '',
-          author: articleToEdit.author || 'Admin User',
-          isTrending: articleToEdit.isTrending || false,
-          isTopStory: articleToEdit.isTopStory || false,
-          image: articleToEdit.image || null,
-          video: articleToEdit.video || null,
-          selectFor: articleToEdit.selectFor || 'Mobile',
-          isActive: articleToEdit.isActive !== false,
+          catId: articleToEdit.category?._id || articleToEdit.category || '',
+          language: articleToEdit.language || 'ENGLISH',
+          tags: Array.isArray(articleToEdit.tags) ? articleToEdit.tags.map(t => t.startsWith('#') ? t : `#${t}`).join(' ') : (articleToEdit.tags || ''),
+          image: articleToEdit.images?.[0]?.url || null,
+          video: articleToEdit.videos?.[0]?.url || null,
         });
       }
     }
-  }, [id, isEditMode]);
+  }, [id, isEditMode, articles, dispatch]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -57,6 +61,7 @@ const AddEditArticle = () => {
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
+      setFormData(prev => ({ ...prev, images: file }));
       const reader = new FileReader();
       reader.onloadend = () => {
         setFormData(prev => ({ ...prev, image: reader.result }));
@@ -65,8 +70,6 @@ const AddEditArticle = () => {
     }
   };
 
-  const videoInputRef = useRef(null);
-
   const handleVideoClick = () => {
     videoInputRef.current.click();
   };
@@ -74,6 +77,7 @@ const AddEditArticle = () => {
   const handleVideoChange = (e) => {
     const file = e.target.files[0];
     if (file) {
+      setFormData(prev => ({ ...prev, videos: file }));
       const reader = new FileReader();
       reader.onloadend = () => {
         setFormData(prev => ({ ...prev, video: reader.result }));
@@ -82,41 +86,32 @@ const AddEditArticle = () => {
     }
   };
 
-  const handlePublish = () => {
-    if (!formData.title || !formData.category) {
+  const handlePublish = async () => {
+    if (!formData.newsName || !formData.catId) {
       alert("Please fill in the title and category!");
       return;
     }
 
-    const existingArticles = JSON.parse(localStorage.getItem('news_articles')) || [];
+    const data = new FormData();
+    data.append('newsName', formData.newsName);
+    data.append('content', formData.content);
+    data.append('catId', formData.catId);
+    data.append('language', formData.language.toUpperCase());
+    data.append('tags', formData.tags);
+
+    if (formData.images) {
+      data.append('images', formData.images);
+    }
+    if (formData.videos) {
+      data.append('videos', formData.videos);
+    }
 
     if (isEditMode) {
-      const updatedArticles = existingArticles.map(a => {
-        if (a.id === Number(id) || a.id === String(id)) {
-          return {
-            ...a,
-            ...formData,
-            status: formData.isActive ? 'Published' : 'Draft'
-          };
-        }
-        return a;
-      });
-      localStorage.setItem('news_articles', JSON.stringify(updatedArticles));
+      await dispatch(updateArticle({ id, data }));
     } else {
-      const newArticle = {
-        id: Date.now(),
-        ...formData,
-        date: new Date().toISOString().split('T')[0],
-        views: '0',
-        likes: '0',
-        dislikes: '0',
-        comments: '0',
-        status: formData.isActive ? 'Published' : 'Draft',
-      };
-      const updatedArticles = [newArticle, ...existingArticles];
-      localStorage.setItem('news_articles', JSON.stringify(updatedArticles));
+      await dispatch(createArticle(data));
     }
-    
+
     navigate('/articles');
   };
 
@@ -146,16 +141,16 @@ const AddEditArticle = () => {
           <div className="premium-card p-4 h-100">
             <div className="mb-4">
               <label className="form-label text-muted fw-bold small text-uppercase">Article Title</label>
-              <input 
-                type="text" 
-                name="title"
-                value={formData.title}
+              <input
+                type="text"
+                name="newsName"
+                value={formData.newsName}
                 onChange={handleChange}
-                className="form-control form-control-premium form-control-lg" 
-                placeholder="Enter an engaging title..." 
+                className="form-control form-control-premium form-control-lg"
+                placeholder="Enter an engaging title..."
               />
             </div>
-            
+
             <div className="mb-4">
               <label className="form-label text-muted fw-bold small text-uppercase">Content</label>
               <div className="border border-secondary rounded-3 overflow-hidden" style={{ minHeight: '300px' }}>
@@ -166,13 +161,13 @@ const AddEditArticle = () => {
                   <button className="btn btn-sm btn-outline-secondary text-light">H1</button>
                   <button className="btn btn-sm btn-outline-secondary text-light">H2</button>
                 </div>
-                <textarea 
+                <textarea
                   name="content"
                   value={formData.content}
                   onChange={handleChange}
-                  className="form-control form-control-premium border-0 rounded-0" 
-                  rows={12} 
-                  placeholder="Write your article content here..." 
+                  className="form-control form-control-premium border-0 rounded-0"
+                  rows={12}
+                  placeholder="Write your article content here..."
                   style={{ resize: 'none' }}
                 ></textarea>
               </div>
@@ -183,103 +178,64 @@ const AddEditArticle = () => {
         <div className="col-12 col-xl-4 mb-4">
           <div className="premium-card p-4 mb-4">
             <h6 className="fw-bold mb-3 border-bottom border-secondary pb-2">Article Settings</h6>
-            
+
             <div className="mb-3">
               <label className="form-label text-muted small">Category</label>
-              <select 
-                name="category"
-                value={formData.category}
+              <select
+                name="catId"
+                value={formData.catId || formData.category}
                 onChange={handleChange}
                 className="form-select form-control-premium"
               >
                 <option value="">Select Category...</option>
-                <option value="World">World</option>
-                <option value="Business">Business</option>
-                <option value="Tech">Tech</option>
-                <option value="Science">Science</option>
-                <option value="Sports">Sports</option>
-                <option value="Entertainment">Entertainment</option>
+                {categories.map(cat => (
+                  <option key={cat._id} value={cat._id}>{cat.catName}</option>
+                ))}
               </select>
             </div>
 
-            <div className="mb-3">
-              <label className="form-label text-muted small">Select For</label>
-              <select 
-                name="selectFor"
-                value={formData.selectFor}
-                onChange={handleChange}
-                className="form-select form-control-premium"
-              >
-                <option value="Mobile">Mobile</option>
-                <option value="Desktop">Desktop</option>
-                <option value="Both">Both</option>
-              </select>
-            </div>
+
 
             <div className="mb-3">
-              <label className="form-label text-muted small">Author</label>
-              <input 
-                type="text" 
-                name="author"
-                value={formData.author}
+              <label className="form-label text-muted small">Language</label>
+              <input
+                type="text"
+                name="language"
+                value={formData.language}
                 onChange={handleChange}
-                className="form-control form-control-premium" 
+                placeholder="e.g. Hindi, English, Punjabi..."
+                className="form-control form-control-premium"
               />
             </div>
 
-            <div className="form-check form-switch mb-2">
-              <input 
-                name="isTrending"
-                checked={formData.isTrending}
+            <div className="mb-3">
+              <label className="form-label text-muted small">Tags (e.g. #viral #trending)</label>
+              <input
+                type="text"
+                name="tags"
+                value={formData.tags}
                 onChange={handleChange}
-                className="form-check-input" 
-                type="checkbox" 
-                role="switch" 
-                id="trendingSwitch" 
+                className="form-control form-control-premium"
+                placeholder="#news #update"
               />
-              <label className="form-check-label ms-2" htmlFor="trendingSwitch">Mark as Trending Now</label>
-            </div>
-            
-            <div className="form-check form-switch mb-2">
-              <input 
-                name="isTopStory"
-                checked={formData.isTopStory}
-                onChange={handleChange}
-                className="form-check-input" 
-                type="checkbox" 
-                role="switch" 
-                id="topStorySwitch" 
-              />
-              <label className="form-check-label ms-2" htmlFor="topStorySwitch">Feature as Top Story</label>
             </div>
 
-            <div className="form-check form-switch">
-              <input 
-                name="isActive"
-                checked={formData.isActive}
-                onChange={handleChange}
-                className="form-check-input" 
-                type="checkbox" 
-                role="switch" 
-                id="activeSwitch" 
-              />
-              <label className="form-check-label ms-2" htmlFor="activeSwitch">Active Status</label>
-            </div>
+
           </div>
 
           <div className="premium-card p-4">
             <h6 className="fw-bold mb-3 border-bottom border-secondary pb-2">Featured Image</h6>
-            
-            <input 
-              type="file" 
-              accept="image/*" 
-              ref={fileInputRef} 
-              style={{ display: 'none' }} 
+
+            <input
+              type="file"
+              accept="image/*"
+              ref={fileInputRef}
+              style={{ display: 'none' }}
               onChange={handleImageChange}
             />
 
-            <div 
-              className="border border-secondary border-dashed rounded-3 p-4 text-center cursor-pointer overflow-hidden position-relative" 
+            <div
+              className="border border-secondary border-dashed rounded-3 p-4 text-center cursor-pointer overflow-hidden position-relative"
               style={{ borderStyle: 'dashed', minHeight: '150px' }}
               onClick={handleImageClick}
             >
@@ -288,7 +244,7 @@ const AddEditArticle = () => {
               ) : (
                 <>
                   <ImageIcon size={48} className="text-muted mb-2 opacity-50" />
-                  <p className="text-muted small mb-0">Click to upload or drag and drop<br/>SVG, PNG, JPG or GIF (max. 800x400px)</p>
+                  <p className="text-muted small mb-0">Click to upload or drag and drop<br />SVG, PNG, JPG or GIF (max. 800x400px)</p>
                 </>
               )}
             </div>
@@ -296,17 +252,17 @@ const AddEditArticle = () => {
 
           <div className="premium-card p-4 mt-4">
             <h6 className="fw-bold mb-3 border-bottom border-secondary pb-2">Featured Video</h6>
-            
-            <input 
-              type="file" 
-              accept="video/*" 
-              ref={videoInputRef} 
-              style={{ display: 'none' }} 
+
+            <input
+              type="file"
+              accept="video/*"
+              ref={videoInputRef}
+              style={{ display: 'none' }}
               onChange={handleVideoChange}
             />
 
-            <div 
-              className="border border-secondary border-dashed rounded-3 p-4 text-center cursor-pointer overflow-hidden position-relative" 
+            <div
+              className="border border-secondary border-dashed rounded-3 p-4 text-center cursor-pointer overflow-hidden position-relative"
               style={{ borderStyle: 'dashed', minHeight: '150px' }}
               onClick={handleVideoClick}
             >
@@ -315,7 +271,7 @@ const AddEditArticle = () => {
               ) : (
                 <>
                   <VideoIcon size={48} className="text-muted mb-2 opacity-50" />
-                  <p className="text-muted small mb-0">Click to upload or drag and drop<br/>MP4, WebM (max. 50MB)</p>
+                  <p className="text-muted small mb-0">Click to upload or drag and drop<br />MP4, WebM (max. 50MB)</p>
                 </>
               )}
             </div>

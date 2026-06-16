@@ -1,12 +1,22 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, FileText, Tags, Users, Settings, LogOut, X } from 'lucide-react';
+import { useDispatch, useSelector } from 'react-redux';
+import { logout } from '../features/auth/authSlicer';
 
 const Sidebar = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
-  
-  const handleLogout = () => {
-    localStorage.removeItem('isAuthenticated');
+  const dispatch = useDispatch();
+  const { isLoggedIn } = useSelector((state) => state.auth);
+
+  useEffect(() => {
+    if (!isLoggedIn) {
+      navigate('/login');
+    }
+  }, [isLoggedIn, navigate]);
+
+  const handleLogout = async () => {
+    await dispatch(logout());
     navigate('/login');
   };
 
@@ -23,7 +33,7 @@ const Sidebar = ({ isOpen, onClose }) => {
           <X size={24} />
         </button>
       </div>
-      
+
       <div className="nav flex-column flex-grow-1 mt-3">
         <NavLink to="/" className="nav-link" end>
           <LayoutDashboard size={20} />

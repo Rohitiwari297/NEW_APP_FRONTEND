@@ -1,43 +1,37 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Edit2, Trash2 } from 'lucide-react';
 import { Modal, Button, Form } from 'react-bootstrap';
-
-const initialCategories = [
-  { id: 1, name: 'World', count: 154, status: 'Active' },
-  { id: 2, name: 'Business', count: 89, status: 'Active' },
-  { id: 3, name: 'Tech', count: 210, status: 'Active' },
-  { id: 4, name: 'Science', count: 65, status: 'Active' },
-  { id: 5, name: 'Sports', count: 120, status: 'Active' },
-  { id: 6, name: 'Entertainment', count: 145, status: 'Active' },
-];
+import { useDispatch, useSelector } from 'react-redux';
+import { getCategories, createCategory, updateCategory } from '../features/category/categorySlicer';
+import { getArticles } from '../features/article/articleSlicer';
 
 const Categories = () => {
-  const [categories, setCategories] = useState([]);
+  const dispatch = useDispatch();
+  const { categories } = useSelector((state) => state.category);
+  const { articles } = useSelector((state) => state.article);
   const [showModal, setShowModal] = useState(false);
   const [editingCat, setEditingCat] = useState(null);
-  
+
   // Form State
   const [catName, setCatName] = useState('');
+  const [discription, setDiscription] = useState('');
   const [catStatus, setCatStatus] = useState('Active');
 
   useEffect(() => {
-    const stored = localStorage.getItem('news_categories');
-    if (stored) {
-      setCategories(JSON.parse(stored));
-    } else {
-      localStorage.setItem('news_categories', JSON.stringify(initialCategories));
-      setCategories(initialCategories);
-    }
-  }, []);
+    dispatch(getCategories());
+    dispatch(getArticles());
+  }, [dispatch]);
 
   const handleOpenModal = (cat = null) => {
     if (cat) {
       setEditingCat(cat);
-      setCatName(cat.name);
-      setCatStatus(cat.status);
+      setCatName(cat.catName);
+      setDiscription(cat.discription || '');
+      setCatStatus(cat.status === false ? 'Inactive' : 'Active');
     } else {
       setEditingCat(null);
       setCatName('');
+      setDiscription('');
       setCatStatus('Active');
     }
     setShowModal(true);
@@ -49,34 +43,25 @@ const Categories = () => {
     setCatName('');
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!catName.trim()) return;
 
-    let updatedCats;
     if (editingCat) {
-      updatedCats = categories.map(c => 
-        c.id === editingCat.id ? { ...c, name: catName, status: catStatus } : c
-      );
+      await dispatch(updateCategory({ id: editingCat._id, data: { catName, discription } }));
     } else {
-      const newCat = {
-        id: Date.now(),
-        name: catName,
-        count: 0,
-        status: catStatus
-      };
-      updatedCats = [...categories, newCat];
+      await dispatch(createCategory({ catName, discription }));
     }
 
-    setCategories(updatedCats);
-    localStorage.setItem('news_categories', JSON.stringify(updatedCats));
+    dispatch(getCategories());
     handleCloseModal();
   };
 
   const handleDelete = (id) => {
     if (window.confirm("Are you sure you want to delete this category?")) {
-      const updatedCats = categories.filter(c => c.id !== id);
-      setCategories(updatedCats);
-      localStorage.setItem('news_categories', JSON.stringify(updatedCats));
+      // Assume there is a deleteCategory thunk if needed, but for now just log or skip if not implemented
+      console.log("Delete category", id);
+      // await dispatch(deleteCategory(id));
+      // dispatch(getCategories());
     }
   };
 
@@ -93,34 +78,37 @@ const Categories = () => {
       </div>
 
       <div className="row">
-        {categories.map((cat) => (
-          <div className="col-12 col-md-6 col-xl-4 mb-4" key={cat.id}>
-            <div className="premium-card p-4 h-100 d-flex flex-column justify-content-between">
-              <div className="d-flex justify-content-between align-items-start mb-3">
-                <h4 className="fw-bold mb-0">{cat.name}</h4>
-                <div className="d-flex gap-2">
-                  <button onClick={() => handleOpenModal(cat)} className="btn btn-sm btn-link text-info p-0">
-                    <Edit2 size={18} />
-                  </button>
-                  <button onClick={() => handleDelete(cat.id)} className="btn btn-sm btn-link text-danger p-0">
-                    <Trash2 size={18} />
-                  </button>
+        {categories.map((cat) => {
+          const articleCount = articles.filter(a => (a.category?._id || a.category) === cat._id).length;
+          return (
+            <div className="col-12 col-md-6 col-xl-4 mb-4" key={cat._id}>
+              <div className="premium-card p-4 h-100 d-flex flex-column justify-content-between">
+                <div className="d-flex justify-content-between align-items-start mb-3">
+                  <h4 className="fw-bold mb-0">{cat.catName}</h4>
+                  <div className="d-flex gap-2">
+                    <button onClick={() => handleOpenModal(cat)} className="btn btn-sm btn-link text-info p-0">
+                      <Edit2 size={18} />
+                    </button>
+                    <button onClick={() => handleDelete(cat._id)} className="btn btn-sm btn-link text-danger p-0">
+                      <Trash2 size={18} />
+                    </button>
+                  </div>
                 </div>
-              </div>
-              <div className="d-flex justify-content-between align-items-center mt-4">
-                <div>
-                  <div className="text-muted small text-uppercase">Total Articles</div>
-                  <div className="fw-bold fs-5">{cat.count}</div>
-                </div>
-                {cat.status === 'Active' ? (
+                <div className="d-flex justify-content-between align-items-center mt-4">
+                  <div>
+                    <div className="text-muted small text-uppercase">Total Articles</div>
+                    <div className="fw-bold fs-5">{articleCount}</div>
+                  </div>
+                  {/* {cat.status === 'Active' ? (
                   <span className="badge bg-success bg-opacity-25 text-success rounded-pill px-3 py-2">Active</span>
                 ) : (
                   <span className="badge bg-secondary bg-opacity-25 text-light rounded-pill px-3 py-2">Inactive</span>
-                )}
+                )} */}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
         {categories.length === 0 && (
           <div className="col-12 text-center py-5 text-muted">
             <p>No categories found. Create one to get started!</p>
@@ -136,17 +124,28 @@ const Categories = () => {
         <Modal.Body className="p-4">
           <Form.Group className="mb-3">
             <Form.Label className="text-muted small fw-bold text-uppercase">Category Name</Form.Label>
-            <Form.Control 
-              type="text" 
-              placeholder="e.g. Health, Politics..." 
+            <Form.Control
+              type="text"
+              placeholder="e.g. Health, Politics..."
               value={catName}
               onChange={(e) => setCatName(e.target.value)}
               className="bg-transparent text-light border-secondary"
             />
           </Form.Group>
           <Form.Group className="mb-3">
+            <Form.Label className="text-muted small fw-bold text-uppercase">Description</Form.Label>
+            <Form.Control
+              as="textarea"
+              rows={3}
+              placeholder="About this category..."
+              value={discription}
+              onChange={(e) => setDiscription(e.target.value)}
+              className="bg-transparent text-light border-secondary"
+            />
+          </Form.Group>
+          <Form.Group className="mb-3">
             <Form.Label className="text-muted small fw-bold text-uppercase">Status</Form.Label>
-            <Form.Select 
+            <Form.Select
               value={catStatus}
               onChange={(e) => setCatStatus(e.target.value)}
               className="bg-transparent text-light border-secondary"

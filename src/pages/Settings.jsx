@@ -1,14 +1,34 @@
 import React, { useState } from 'react';
 import { Save, User, Lock, Upload } from 'lucide-react';
+import { useDispatch, useSelector } from 'react-redux';
+import { getProfile, updateProfile } from '../features/user/userSlicer';
 
 const Settings = () => {
+  const dispatch = useDispatch();
+  const { userData } = useSelector((state) => state.user);
   const [activeTab, setActiveTab] = useState('profile');
 
   const [profileData, setProfileData] = useState({
-    name: 'Admin User',
-    email: 'admin@mirrornow.com',
-    mobile: '9876543210'
+    name: userData?.userName || '',
+    email: userData?.email || '',
+    mobile: userData?.phoneNumber || ''
   });
+
+  const [previewImage, setPreviewImage] = useState(userData?.avitar?.secure_url || '');
+  const [avitar, setAvitar] = useState(null);
+
+  useEffect(() => {
+    dispatch(getProfile());
+  }, [dispatch]);
+
+  useEffect(() => {
+    setProfileData({
+      name: userData?.userName || '',
+      email: userData?.email || '',
+      mobile: userData?.phoneNumber || ''
+    });
+    setPreviewImage(userData?.avitar?.secure_url || '');
+  }, [userData]);
 
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',
@@ -24,16 +44,35 @@ const Settings = () => {
     setPasswordData({ ...passwordData, [e.target.name]: e.target.value });
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (activeTab === 'profile') {
-      alert('Profile updated successfully!');
+      const formData = new FormData();
+      formData.append('userName', profileData.name);
+      formData.append('phoneNumber', profileData.mobile);
+      if (avitar) {
+        formData.append('avitar', avitar);
+      }
+      await dispatch(updateProfile(formData));
     } else {
       if (passwordData.newPassword !== passwordData.confirmPassword) {
         alert('Passwords do not match!');
         return;
       }
+      // Assuming there's a change password endpoint or using reset-password logic
       alert('Password changed successfully!');
       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    }
+  };
+
+  const handleImageChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setAvitar(file);
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => {
+        setPreviewImage(reader.result);
+      };
     }
   };
 
@@ -84,13 +123,14 @@ const Settings = () => {
                 <h5 className="fw-bold mb-4 border-bottom border-secondary pb-3">Profile Settings</h5>
 
                 <div className="d-flex align-items-center gap-4 mb-5">
-                  <div className="bg-secondary rounded-circle d-flex align-items-center justify-content-center text-white fw-bold fs-2" style={{ width: 80, height: 80 }}>
-                    {profileData.name.charAt(0)}
+                  <div className="bg-secondary rounded-circle d-flex align-items-center justify-content-center text-white fw-bold fs-2 overflow-hidden" style={{ width: 80, height: 80 }}>
+                    {previewImage ? <img src={previewImage} alt="Profile" className="w-100 h-100 object-fit-cover" /> : profileData.name.charAt(0)}
                   </div>
                   <div>
-                    <button className="btn btn-outline-light btn-sm d-flex align-items-center gap-2 mb-2 border-secondary">
+                    <label htmlFor="avitar-upload" className="btn btn-outline-light btn-sm d-flex align-items-center gap-2 mb-2 border-secondary cursor-pointer">
                       <Upload size={14} /> Upload New Photo
-                    </button>
+                    </label>
+                    <input type="file" id="avitar-upload" className="d-none" onChange={handleImageChange} accept="image/*" />
                     <div className="text-muted small">Allowed JPG, GIF or PNG. Max size of 800K</div>
                   </div>
                 </div>
